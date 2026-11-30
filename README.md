@@ -24,3 +24,12 @@ Para desarrollar el frontend con recarga en vivo (la API debe estar corriendo en
 cd web && npm install && npm run dev   # abre el puerto 5173
 ```
 Después de cambiar el frontend: `npm run build` para regenerar `web/dist`.
+
+## Despliegue (Hugging Face Spaces)
+La API usa ~1 GB de RAM (PyTorch + YOLO11n + Grad-CAM), por eso se despliega en un Space
+Docker gratuito (16 GB) en lugar del plan gratis de Render (512 MB).
+```bash
+pip install huggingface_hub
+export HF_TOKEN=hf_xxx   # token de escritura
+python deploy/hf_deploy.py
+```
