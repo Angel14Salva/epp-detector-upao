@@ -21,7 +21,7 @@ Experimentos (se cambia una cosa a la vez):
 | E3 | YOLO11s | 960 | + más resolución |
 | E4 | YOLO11m | 960 | el más potente |
 
-**Cómo correrlo en Kaggle:** Accelerator **GPU T4**, Internet **On**, input: el dataset `construction-ppe-original` (los 4 `.part`).
+**Cómo correrlo en Kaggle:** Accelerator **GPU T4** e Internet **On** (no hace falta agregar inputs: los datos se descargan solos).
 Luego **Save Version → Save & Run All (Commit)**: corre en segundo plano (máx. 12 h) y los resultados quedan en la pestaña **Output** de la versión.
 - Versión 1: `RUN = "A"` (E1, E2, E3, ~5 h)
 - Versión 2: `RUN = "B"` (E4, ~6 h)"""))
@@ -49,10 +49,16 @@ T0 = time.time()
 W = Path("/kaggle/working"); OUT = W / "outputs"; OUT.mkdir(exist_ok=True)'''))
 C.append(nbf.v4.new_markdown_cell("## 1. Datos: v1 (input de Kaggle) + v2 (descarga) → dataset unificado"))
 C.append(nbf.v4.new_code_cell("%%writefile /kaggle/working/merge_datasets.py\n" + merge_src))
-C.append(nbf.v4.new_code_cell('''# v1: nuestro dataset original, subido en 4 partes
-parts = sorted(glob.glob("/kaggle/input/**/construction-ppe-original.zip.part*", recursive=True))
-assert len(parts) == 4, f"Se esperaban 4 partes de v1 y hay {len(parts)}: {parts}"
-subprocess.run(f"mkdir -p {W}/v1 && cat {' '.join(parts)} > {W}/v1/ds.zip && cd {W}/v1 && unzip -q -o ds.zip && rm ds.zip", shell=True, check=True)
+C.append(nbf.v4.new_code_cell('''# v1: nuestro dataset original (Ultralytics lo reemplazó en nov. 2026; se conserva en la rama dataset-v1 del repo)
+BASE = "https://github.com/Angel14Salva/epp-detector-upao/raw/dataset-v1"
+EXPECTED_SHA = "fd199d1b66826d5aeba333e38e9430eabd194acc4f62e7258f04457b3d67b66c"
+cmd = f"mkdir -p {W}/v1 && cd {W}/v1 && " + " && ".join(
+    f"curl -sSL -o p{i} {BASE}/construction-ppe-original.zip.part{i}" for i in range(4)) + " && cat p0 p1 p2 p3 > ds.zip && rm p0 p1 p2 p3"
+subprocess.run(cmd, shell=True, check=True)
+sha = subprocess.run(f"sha256sum {W}/v1/ds.zip", shell=True, capture_output=True, text=True).stdout.split()[0]
+assert sha == EXPECTED_SHA, f"El zip de v1 no coincide (sha256 {sha})"
+subprocess.run(f"cd {W}/v1 && unzip -q -o ds.zip && rm ds.zip", shell=True, check=True)
+print("v1 OK (sha256 verificado)")
 
 # v2: Construction-PPE de Ultralytics (nov. 2026, CC BY 4.0)
 subprocess.run(f"mkdir -p {W}/v2 && cd {W}/v2 && curl -sSL -o v2.zip https://github.com/ultralytics/assets/releases/download/v0.0.0/construction-ppe.zip && unzip -q -o v2.zip && rm v2.zip", shell=True, check=True)
