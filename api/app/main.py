@@ -9,9 +9,11 @@ import cv2
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import detector
-from .config import CORS_ORIGINS, MODEL_PATH, VIDEO_MAX_SAMPLES, VIDEO_STRIDE
+from .config import BASE_DIR, CORS_ORIGINS, MODEL_PATH, VIDEO_MAX_SAMPLES, VIDEO_STRIDE
 from .labels import ES
 from . import explain as xai
 
@@ -135,3 +137,13 @@ async def ws_detect(ws: WebSocket):
                 await ws.send_json({"error": str(e)})
     except WebSocketDisconnect:
         pass
+
+
+# ── Frontend compilado (web/dist), servido en la misma URL que la API ─────
+WEB_DIST = BASE_DIR.parent / "web" / "dist"
+if WEB_DIST.exists():
+    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(WEB_DIST / "index.html")

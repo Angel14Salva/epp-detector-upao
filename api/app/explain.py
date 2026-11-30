@@ -155,11 +155,24 @@ def occlusion(img: np.ndarray, target: Dict, grid: int = 8) -> np.ndarray:
     return cv2.resize(heat, (w, h), interpolation=cv2.INTER_CUBIC)
 
 
-def _focus_inside(heat: np.ndarray, box: List[float]) -> float:
-    """Qué parte de la 'atención' total cae dentro de la caja (0 a 1)."""
+def _focus_metrics(heat: np.ndarray, box: List[float]) -> Dict:
+    """Dos medidas estándar para comparar un mapa de calor con la caja detectada.
+
+    - pointing_hit: el píxel más caliente del mapa cae dentro de la caja ("pointing game").
+    - concentration: atención media dentro de la caja / atención media en toda la imagen.
+      1.0 = igual que el fondo; 5.0 = cinco veces más atención sobre el objeto.
+    """
+    h, w = heat.shape
     x1, y1, x2, y2 = [int(round(v)) for v in box]
-    tot = float(heat.sum())
-    return round(float(heat[max(0, y1):y2, max(0, x1):x2].sum()) / tot, 3) if tot > 0 else 0.0
+    x1, y1, x2, y2 = max(0, x1), max(0, y1), min(w, x2), min(h, y2)
+    py, px = np.unravel_index(int(np.argmax(heat)), heat.shape)
+    inside = heat[y1:y2, x1:x2]
+    mean_all = float(heat.mean())
+    conc = float(inside.mean()) / mean_all if mean_all > 0 and inside.size else 0.0
+    return {
+        "pointing_hit": bool(x1 <= px < x2 and y1 <= py < y2),
+        "concentration": round(conc, 2),
+    }
 
 
 def explain(img: np.ndarray, method: str = "gradcam", cls: Optional[str] = None,
@@ -169,10 +182,11 @@ def explain(img: np.ndarray, method: str = "gradcam", cls: Optional[str] = None,
     if target is None:
         return {"error": "No hay detecciones que explicar en esta imagen."}
     heat = gradcam(img, target) if method == "gradcam" else occlusion(img, target, grid)
+    heat = np.where(heat < 0.15, 0, heat)  # se descarta el ruido muy tenue del fondo
     return {
         "method": method,
         "target": target,
-        "focus_inside_box": _focus_inside(heat, target["xyxy"]),
+        **_focus_metrics(heat, target["xyxy"]),
         "overlay_b64": _overlay(img, heat, target["xyxy"]),
         "candidates": [b for b in analysis["boxes"] if b["cls"] != "Person"],
     }
