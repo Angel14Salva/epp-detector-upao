@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import detector
-from .config import BASE_DIR, CORS_ORIGINS, MODEL_PATH, VIDEO_MAX_SAMPLES, VIDEO_STRIDE
+from .config import BACKEND, BASE_DIR, CORS_ORIGINS, MODEL_PATH, VIDEO_MAX_SAMPLES, VIDEO_STRIDE
 from .labels import ES
 from . import explain as xai
 
@@ -32,6 +32,8 @@ def health():
     return {
         "status": "ok",
         "model": MODEL_PATH.name,
+        "backend": detector.engine.kind,
+        "explain_methods": detector.engine.methods,
         "classes": list(detector.NAMES.values()),
         "uptime_s": round(time.time() - STARTED),
     }
@@ -104,7 +106,7 @@ async def detect_video(file: UploadFile = File(...), conf: Optional[float] = Que
 @app.post("/explain")
 async def explain_detection(
     file: UploadFile = File(...),
-    method: str = Query("gradcam", pattern="^(gradcam|occlusion)$"),
+    method: str = Query("occlusion", pattern="^(gradcam|eigencam|occlusion)$"),
     cls: Optional[str] = Query(None, description="Clase de la detección a explicar"),
     x1: Optional[float] = None, y1: Optional[float] = None,
     x2: Optional[float] = None, y2: Optional[float] = None,

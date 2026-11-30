@@ -1,0 +1,7 @@
+# Despliegue liviano (BACKEND=onnx): sin PyTorch ni Ultralytics, ~200 MB de RAM
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+opencv-python-headless>=4.9
+numpy
+onnxruntime>=1.17

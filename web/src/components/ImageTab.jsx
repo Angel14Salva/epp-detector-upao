@@ -5,7 +5,7 @@ import ExplainPanel from "./ExplainPanel";
 import { Legend, PersonList, VerdictBanner } from "./Verdict";
 import Dropzone from "./Dropzone";
 
-export default function ImageTab() {
+export default function ImageTab({ methods }) {
   const [file, setFile] = useState(null);
   const [src, setSrc] = useState(null);
   const [conf, setConf] = useState(0.5);
@@ -59,7 +59,7 @@ export default function ImageTab() {
 
       <aside className="side-col">
         {result && <VerdictBanner result={result} />}
-        {selected && <ExplainPanel key={selected.xyxy.join()} file={file} box={selected} onClose={() => setSelected(null)} />}
+        {selected && <ExplainPanel key={selected.xyxy.join()} file={file} box={selected} methods={methods} onClose={() => setSelected(null)} />}
         {result && !selected && missing.length > 0 && (
           <button className="primary block" onClick={() => setSelected(missing.reduce((a, b) => (a.conf > b.conf ? a : b)))}>
             Explicar la ausencia más clara
@@ -78,7 +78,7 @@ export default function ImageTab() {
               <li>YOLO11n detecta personas, EPP puesto y EPP ausente.</li>
               <li>Cada EPP se asigna a la persona que lo contiene.</li>
               <li>Cada persona queda como <b>cumple</b>, <b>incumple</b> o <b>revisar</b> (EPP no visible).</li>
-              <li>Con <b>¿Por qué?</b> ves qué zonas usó el modelo (Grad-CAM y oclusión).</li>
+              <li>Con <b>¿Por qué?</b> ves qué zonas usó el modelo (oclusión, Grad-CAM o EigenCAM).</li>
             </ol>
           </section>
         )}

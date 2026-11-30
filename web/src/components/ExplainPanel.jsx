@@ -2,18 +2,26 @@ import { useState } from "react";
 import { api } from "../api";
 
 const METHODS = {
-  gradcam: {
-    name: "Grad-CAM",
-    help: "Muestra qué zonas activaron la predicción dentro de la red. Rápido.",
-  },
   occlusion: {
     name: "Oclusión",
-    help: "Tapa la imagen por partes y mide cuánto baja la confianza. Tarda unos segundos.",
+    help: "Tapa la imagen por partes y mide cuánto baja la confianza de ESTA caja. Tarda unos segundos.",
+    perBox: true,
+  },
+  gradcam: {
+    name: "Grad-CAM",
+    help: "Usa los gradientes de la red para ver qué zonas activaron ESTA caja. Rápido.",
+    perBox: true,
+  },
+  eigencam: {
+    name: "EigenCAM",
+    help: "Mapa GENERAL de en qué se fija la red en toda la imagen (no es específico de esta caja). Rápido.",
+    perBox: false,
   },
 };
 
-export default function ExplainPanel({ file, box, onClose }) {
-  const [method, setMethod] = useState("gradcam");
+export default function ExplainPanel({ file, box, onClose, methods = ["occlusion"] }) {
+  const available = Object.keys(METHODS).filter((m) => methods.includes(m));
+  const [method, setMethod] = useState(available[0] || "occlusion");
   const [state, setState] = useState({ loading: false, data: null, error: null });
 
   const run = async (m = method) => {
@@ -39,7 +47,7 @@ export default function ExplainPanel({ file, box, onClose }) {
         <button className="ghost" onClick={onClose} aria-label="Cerrar explicación">Cerrar</button>
       </header>
       <div className="seg">
-        {Object.entries(METHODS).map(([k, v]) => (
+        {available.map((k) => [k, METHODS[k]]).map(([k, v]) => (
           <button key={k} className={method === k ? "on" : ""} onClick={() => run(k)} disabled={state.loading}>
             {v.name}
           </button>
@@ -59,9 +67,11 @@ export default function ExplainPanel({ file, box, onClose }) {
             <span><b>{d.concentration.toFixed(1)}×</b> atención en la caja vs. el promedio</span>
           </div>
           <p className="small">
-            {on
-              ? "El modelo se apoya en el propio objeto (recuadro blanco) para esta detección."
-              : "El modelo usa sobre todo el contexto (cuerpo, fondo), no el objeto: es una detección menos confiable."}
+            {!METHODS[d.method].perBox
+              ? "EigenCAM muestra la atención general de la red; el recuadro blanco es solo referencia."
+              : on
+                ? "El modelo se apoya en el propio objeto (recuadro blanco) para esta detección."
+                : "El modelo usa sobre todo el contexto (cuerpo, fondo), no el objeto: es una detección menos confiable."}
           </p>
         </>
       )}

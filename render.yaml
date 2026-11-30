@@ -1,0 +1,14 @@
+# Render Blueprint: despliegue liviano (ONNX Runtime, ~200 MB de RAM) en el plan gratis
+services:
+  - type: web
+    name: epp-detector
+    runtime: python
+    plan: free
+    buildCommand: pip install -r api/requirements-onnx.txt
+    startCommand: cd api && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: BACKEND
+        value: onnx
+      - key: PYTHON_VERSION
+        value: 3.12.7

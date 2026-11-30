@@ -10,3 +10,4 @@ dist/
 !api/weights/best_v2.pt
 .env
 !web/dist/
+!api/weights/best.onnx

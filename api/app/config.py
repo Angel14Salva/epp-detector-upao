@@ -4,7 +4,12 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-MODEL_PATH = Path(os.getenv("MODEL_PATH", BASE_DIR / "weights" / "best.pt"))
+# Motor de inferencia:
+#   torch -> PyTorch + Ultralytics (~1 GB de RAM). Explicabilidad: Grad-CAM, EigenCAM y oclusión.
+#   onnx  -> ONNX Runtime (~200 MB de RAM), para el despliegue gratuito. EigenCAM y oclusión.
+BACKEND = os.getenv("BACKEND", "torch").lower()
+_DEFAULT_MODEL = "best.onnx" if BACKEND == "onnx" else "best.pt"
+MODEL_PATH = Path(os.getenv("MODEL_PATH", BASE_DIR / "weights" / _DEFAULT_MODEL))
 
 # Umbrales de inferencia: los mismos definidos en la sección 6 del informe
 CONF = float(os.getenv("CONF", "0.5"))

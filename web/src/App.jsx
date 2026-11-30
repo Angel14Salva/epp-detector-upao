@@ -5,9 +5,9 @@ import VideoTab from "./components/VideoTab";
 import WebcamTab from "./components/WebcamTab";
 
 const TABS = [
-  { id: "image", label: "Imagen", el: <ImageTab /> },
-  { id: "video", label: "Video", el: <VideoTab /> },
-  { id: "webcam", label: "Webcam", el: <WebcamTab /> },
+  { id: "image", label: "Imagen", el: (h) => <ImageTab methods={h?.explain_methods} /> },
+  { id: "video", label: "Video", el: () => <VideoTab /> },
+  { id: "webcam", label: "Webcam", el: () => <WebcamTab /> },
 ];
 
 export default function App() {
@@ -39,10 +39,10 @@ export default function App() {
           ))}
         </nav>
         <span className={`status mono small ${ok ? "ok" : "down"}`}>
-          {health == null ? "conectando…" : ok ? `modelo ${health.model} · ${health.classes.length} clases` : "API sin conexión"}
+          {health == null ? "conectando…" : ok ? `${health.model} · ${health.backend} · ${health.classes.length} clases` : "API sin conexión"}
         </span>
       </header>
-      <main>{TABS.find((t) => t.id === tab).el}</main>
+      <main>{TABS.find((t) => t.id === tab).el(health)}</main>
       <footer className="mono small muted">
         Machine Learning · UPAO 2026-20 · Prof. Heber Abanto · Las detecciones son una ayuda al supervisor, no reemplazan la inspección.
       </footer>

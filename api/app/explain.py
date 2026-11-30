@@ -1,56 +1,46 @@
 """Explicabilidad del detector (sección 8 del informe).
 
-Dos técnicas complementarias, ambas sobre UNA detección concreta:
+Tres técnicas, todas mostradas sobre UNA detección concreta (recuadro blanco):
 
-1. Grad-CAM: retropropaga el puntaje de la clase de esa caja hasta las capas
-   del cuello de la red (P3, P4, P5) y muestra qué zonas de la imagen
-   activaron la predicción. Es la técnica "de caja blanca": mira por dentro.
+1. Grad-CAM (solo motor PyTorch): retropropaga el puntaje de la clase de esa caja
+   hasta la capa del cuello que la produjo (P3, P4 o P5) y muestra qué zonas
+   activaron esa predicción. Técnica "de caja blanca": usa los gradientes.
 
-2. Sensibilidad por oclusión: tapa la imagen por partes con un parche gris
-   y mide cuánto cae la confianza de esa misma detección. Es la técnica
-   "de caja negra", de la misma familia que LIME: no mira los pesos, solo
-   perturba la entrada y observa la salida.
+2. EigenCAM (ambos motores): toma la primera componente principal de los mapas de
+   características del cuello. No usa gradientes ni la clase: muestra en qué se fija
+   la red en toda la imagen. Sirve en el despliegue liviano (ONNX, sin PyTorch).
 
-Si ambos mapas coinciden sobre el objeto (el casco, el chaleco...), el modelo
-está mirando lo correcto. Si se van al fondo, hay un atajo o sesgo.
+3. Sensibilidad por oclusión (ambos motores): tapa la imagen por partes y mide cuánto
+   cae la confianza de esa misma detección. Técnica "de caja negra", de la misma
+   familia que LIME: solo perturba la entrada y observa la salida.
 """
 import base64
 from typing import Dict, List, Optional
 
 import cv2
 import numpy as np
-import torch
 
 from . import detector
 from .config import IMGSZ
+from .imgutils import letterbox, to_input
 
 NECK_LAYERS = [16, 19, 22]  # entradas del cabezal Detect: strides 8, 16, 32
+EIGEN_LAYERS = [19, 22]     # P4 y P5: la combinación más concentrada en 30 imágenes de test
 
 
 # ── utilidades ────────────────────────────────────────────────────────────
-def _letterbox(img: np.ndarray, size: int = IMGSZ):
-    h, w = img.shape[:2]
-    r = min(size / h, size / w)
-    nw, nh = round(w * r), round(h * r)
-    dw, dh = (size - nw) / 2, (size - nh) / 2
-    resized = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_LINEAR)
-    top, left = int(round(dh - 0.1)), int(round(dw - 0.1))
-    out = cv2.copyMakeBorder(resized, top, size - nh - top, left, size - nw - left,
-                             cv2.BORDER_CONSTANT, value=(114, 114, 114))
-    return out, r, left, top, nw, nh
-
-
-def _to_tensor(img_lb: np.ndarray) -> torch.Tensor:
-    x = img_lb[:, :, ::-1].transpose(2, 0, 1).copy()  # BGR->RGB, HWC->CHW
-    return torch.from_numpy(x).float().unsqueeze(0) / 255.0
-
-
 def _iou(a, b) -> float:
     x1, y1 = max(a[0], b[0]), max(a[1], b[1])
     x2, y2 = min(a[2], b[2]), min(a[3], b[3])
     inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
     ua = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
     return inter / ua if ua > 0 else 0.0
+
+
+def _unletterbox(cam_in: np.ndarray, geom, shape) -> np.ndarray:
+    _, left, top, nw, nh = geom
+    cam = cam_in[top:top + nh, left:left + nw]          # quitar el relleno
+    return cv2.resize(cam, (shape[1], shape[0]))
 
 
 def _overlay(img: np.ndarray, heat: np.ndarray, box: Optional[List[float]] = None) -> str:
@@ -76,29 +66,26 @@ def _pick_target(analysis: Dict, cls: Optional[str], xyxy: Optional[List[float]]
     return max(missing or boxes, key=lambda b: b["conf"])
 
 
-def _net():
-    return detector.model.model  # DetectionModel de PyTorch
-
-
-# ── Grad-CAM ──────────────────────────────────────────────────────────────
+# ── Grad-CAM (PyTorch) ────────────────────────────────────────────────────
 def gradcam(img: np.ndarray, target: Dict) -> np.ndarray:
-    lb, r, left, top, nw, nh = _letterbox(img)
-    x = _to_tensor(lb)
-    net = _net()
+    import torch
+
+    eng = detector.engine
+    net = eng.net
+    lb, r, left, top, nw, nh = letterbox(img, IMGSZ)
+    x = torch.from_numpy(to_input(lb))
     cls_id = {v: k for k, v in detector.NAMES.items()}[target["cls"]]
-    # caja objetivo en coordenadas de la imagen con letterbox (640x640)
     tb = [target["xyxy"][0] * r + left, target["xyxy"][1] * r + top,
           target["xyxy"][2] * r + left, target["xyxy"][3] * r + top]
 
-    acts: Dict[int, torch.Tensor] = {}
+    acts: Dict[int, "torch.Tensor"] = {}
     hooks = [net.model[i].register_forward_hook(lambda m, i_, o, k=i: acts.__setitem__(k, o))
              for i in NECK_LAYERS]
     try:
-        with detector._lock, torch.enable_grad():
+        with eng.lock, torch.enable_grad():
             x.requires_grad_(True)
             out = net(x)
-            pred = out[0] if isinstance(out, (list, tuple)) else out  # (1, 4+nc, N)
-            pred = pred[0]
+            pred = (out[0] if isinstance(out, (list, tuple)) else out)[0]  # (4+nc, N)
             xywh, scores = pred[:4], pred[4:]
             boxes = torch.stack([xywh[0] - xywh[2] / 2, xywh[1] - xywh[3] / 2,
                                  xywh[0] + xywh[2] / 2, xywh[1] + xywh[3] / 2], 0).T
@@ -122,18 +109,52 @@ def gradcam(img: np.ndarray, target: Dict) -> np.ndarray:
     while level < len(sizes) - 1 and anchor >= sum(sizes[:level + 1]):
         level += 1
     a, g = acts[NECK_LAYERS[level]].detach()[0], grads[level]
-    cam = np.zeros((IMGSZ, IMGSZ), np.float32)
+    H, W = lb.shape[:2]
+    cam = np.zeros((H, W), np.float32)
     if g is not None:
         w = g[0].mean(dim=(1, 2))                     # peso de cada canal
         c = torch.relu((w[:, None, None] * a).sum(0)).numpy()
         if c.max() > 0:
-            cam = cv2.resize(c / c.max(), (IMGSZ, IMGSZ), interpolation=cv2.INTER_CUBIC)
-    cam = np.clip(cam, 0, 1)
-    cam = cam[top:top + nh, left:left + nw]           # quitar el relleno
-    return cv2.resize(cam, (img.shape[1], img.shape[0]))
+            cam = cv2.resize(c / c.max(), (W, H), interpolation=cv2.INTER_CUBIC)
+    return _unletterbox(np.clip(cam, 0, 1), (r, left, top, nw, nh), img.shape)
 
 
-# ── Sensibilidad por oclusión ─────────────────────────────────────────────
+# ── EigenCAM (PyTorch u ONNX) ─────────────────────────────────────────────
+def _eigen_projection(a: np.ndarray, border: int = 2) -> np.ndarray:
+    """Primera componente principal de un mapa (C, H, W) -> (H, W).
+
+    Las celdas del borde se excluyen: el relleno de las convoluciones crea activaciones
+    artificiales en los bordes que, si no, dominan la componente principal."""
+    c, h, w = a.shape
+    b = min(border, (min(h, w) - 1) // 4)
+    inner = a[:, b:h - b, b:w - b] if b > 0 else a
+    m = inner.reshape(c, -1).T                           # (celdas, C)
+    mu = m.mean(0, keepdims=True)
+    _, _, vt = np.linalg.svd(m - mu, full_matrices=False)
+    proj = ((a.reshape(c, -1).T - mu) @ vt[0]).reshape(h, w)
+    # el signo de una componente principal es arbitrario: se orienta hacia la activación
+    if np.corrcoef(proj.ravel(), np.abs(a).sum(0).ravel())[0, 1] < 0:
+        proj = -proj
+    proj = np.maximum(proj, 0)
+    if b > 0:
+        mask = np.zeros_like(proj); mask[b:h - b, b:w - b] = 1
+        proj *= mask
+    return proj / proj.max() if proj.max() > 0 else proj
+
+
+def eigencam(img: np.ndarray, target: Dict) -> np.ndarray:
+    feats, geom = detector.engine.features(img)
+    _, left, top, nw, nh = geom
+    H, W = feats[16].shape[1] * 8, feats[16].shape[2] * 8  # tamaño de la entrada con relleno (P3 = stride 8)
+    cam = np.zeros((H, W), np.float32)
+    for i in EIGEN_LAYERS:
+        cam += cv2.resize(_eigen_projection(feats[i].astype(np.float32)), (W, H), interpolation=cv2.INTER_CUBIC)
+    cam = np.clip(cam / len(EIGEN_LAYERS), 0, None)
+    cam = cam / cam.max() if cam.max() > 0 else cam
+    return _unletterbox(cam, geom, img.shape)
+
+
+# ── Sensibilidad por oclusión (PyTorch u ONNX) ────────────────────────────
 def occlusion(img: np.ndarray, target: Dict, grid: int = 8) -> np.ndarray:
     h, w = img.shape[:2]
     base = target["conf"]
@@ -144,15 +165,18 @@ def occlusion(img: np.ndarray, target: Dict, grid: int = 8) -> np.ndarray:
             occ = img.copy()
             y1, y2, x1, x2 = int(gy * ph), int((gy + 1) * ph), int(gx * pw), int((gx + 1) * pw)
             occ[y1:y2, x1:x2] = 114
-            res = detector.predict(occ, conf=0.05)
+            xyxy, cls, cf = detector.predict(occ, conf=0.05)
             best = 0.0
-            for bx, c, cf in zip(res.boxes.xyxy.cpu().numpy(), res.boxes.cls.cpu().numpy(), res.boxes.conf.cpu().numpy()):
-                if detector.NAMES[int(c)] == target["cls"] and _iou(bx.tolist(), target["xyxy"]) > 0.3:
-                    best = max(best, float(cf))
+            for bx, c, s in zip(xyxy, cls, cf):
+                if detector.NAMES[int(c)] == target["cls"] and _iou(list(bx), target["xyxy"]) > 0.3:
+                    best = max(best, float(s))
             heat[gy, gx] = max(0.0, base - best)      # cuánto cae la confianza
     if heat.max() > 0:
         heat /= heat.max()
     return cv2.resize(heat, (w, h), interpolation=cv2.INTER_CUBIC)
+
+
+METHODS = {"gradcam": gradcam, "eigencam": eigencam, "occlusion": occlusion}
 
 
 def _focus_metrics(heat: np.ndarray, box: List[float]) -> Dict:
@@ -175,13 +199,16 @@ def _focus_metrics(heat: np.ndarray, box: List[float]) -> Dict:
     }
 
 
-def explain(img: np.ndarray, method: str = "gradcam", cls: Optional[str] = None,
+def explain(img: np.ndarray, method: str = "occlusion", cls: Optional[str] = None,
             xyxy: Optional[List[float]] = None, grid: int = 8) -> Dict:
+    if method not in detector.engine.methods:
+        return {"error": f"El método '{method}' no está disponible con el motor {detector.engine.kind}. "
+                         f"Disponibles: {', '.join(detector.engine.methods)}."}
     analysis = detector.analyse(img, conf=0.25)
     target = _pick_target(analysis, cls, xyxy)
     if target is None:
         return {"error": "No hay detecciones que explicar en esta imagen."}
-    heat = gradcam(img, target) if method == "gradcam" else occlusion(img, target, grid)
+    heat = METHODS[method](img, target) if method != "occlusion" else occlusion(img, target, grid)
     heat = np.where(heat < 0.15, 0, heat)  # se descarta el ruido muy tenue del fondo
     return {
         "method": method,

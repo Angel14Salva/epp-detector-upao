@@ -1,25 +1,27 @@
-"""Carga del modelo YOLO11n y función de análisis de un fotograma."""
-import threading
+"""Carga del modelo (PyTorch u ONNX, según BACKEND) y análisis de un fotograma."""
 import time
 from typing import Dict, Optional
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
 from .compliance import evaluate
-from .config import CONF, IMGSZ, IOU, MODEL_PATH
+from .config import BACKEND, CONF, IMGSZ, IOU, MODEL_PATH
 from .labels import ES, group_of
 
 if not MODEL_PATH.exists():
     raise FileNotFoundError(
         f"No se encontró el modelo en {MODEL_PATH}. Copia tu best.pt en api/weights/ "
-        "o define la variable de entorno MODEL_PATH."
+        "(o genera best.onnx con deploy/export_onnx.py) o define MODEL_PATH."
     )
 
-model = YOLO(str(MODEL_PATH))
-NAMES: Dict[int, str] = model.names
-_lock = threading.Lock()  # el predictor de Ultralytics no es thread-safe
+if BACKEND == "onnx":
+    from .engine_onnx import Engine
+else:
+    from .engine_torch import Engine
+
+engine = Engine(MODEL_PATH, IMGSZ, IOU)
+NAMES: Dict[int, str] = engine.names
 
 
 def bytes_to_image(buf: bytes) -> np.ndarray:
@@ -30,24 +32,24 @@ def bytes_to_image(buf: bytes) -> np.ndarray:
 
 
 def predict(img: np.ndarray, conf: Optional[float] = None):
-    with _lock:
-        return model.predict(img, conf=conf or CONF, iou=IOU, imgsz=IMGSZ, verbose=False)[0]
+    """(xyxy, clase, confianza) como arrays de numpy."""
+    return engine.predict(img, conf or CONF)
 
 
 def analyse(img: np.ndarray, conf: Optional[float] = None) -> Dict:
     t0 = time.perf_counter()
-    res = predict(img, conf)
+    xyxy, cls, cf = predict(img, conf)
     ms = (time.perf_counter() - t0) * 1000
 
     boxes = []
-    for xyxy, c, cf in zip(res.boxes.xyxy.cpu().numpy(), res.boxes.cls.cpu().numpy(), res.boxes.conf.cpu().numpy()):
-        cls = NAMES[int(c)]
+    for b, c, s in zip(xyxy, cls, cf):
+        name = NAMES[int(c)]
         boxes.append({
-            "cls": cls,
-            "cls_es": ES.get(cls, cls),
-            "group": group_of(cls),
-            "conf": round(float(cf), 4),
-            "xyxy": [round(float(v), 1) for v in xyxy],
+            "cls": name,
+            "cls_es": ES.get(name, name),
+            "group": group_of(name),
+            "conf": round(float(s), 4),
+            "xyxy": [round(float(v), 1) for v in b],
         })
 
     out = evaluate(boxes)

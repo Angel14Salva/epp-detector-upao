@@ -25,11 +25,12 @@ cd web && npm install && npm run dev   # abre el puerto 5173
 ```
 Después de cambiar el frontend: `npm run build` para regenerar `web/dist`.
 
-## Despliegue (Hugging Face Spaces)
-La API usa ~1 GB de RAM (PyTorch + YOLO11n + Grad-CAM), por eso se despliega en un Space
-Docker gratuito (16 GB) en lugar del plan gratis de Render (512 MB).
-```bash
-pip install huggingface_hub
-export HF_TOKEN=hf_xxx   # token de escritura
-python deploy/hf_deploy.py
-```
+## Despliegue (Render, plan gratis)
+El servidor usa el **motor ONNX** (`BACKEND=onnx`): el mismo modelo exportado a ONNX, sin PyTorch.
+Consume ~200 MB de RAM (PyTorch necesitaba ~1 GB) y da el mismo mAP50 en test (0.530 vs 0.528).
+Explicabilidad disponible en el despliegue: oclusión y EigenCAM. Grad-CAM requiere el motor PyTorch (local).
+
+1. En Render: **New → Blueprint** → elegir este repositorio (usa `render.yaml`).
+2. Para regenerar el ONNX después de reentrenar: `python deploy/export_onnx.py`.
+
+Correr localmente en modo ONNX: `cd api && BACKEND=onnx uvicorn app.main:app --port 8000`
