@@ -1,0 +1,173 @@
+{
+ "common_classes": [
+  "Person",
+  "gloves",
+  "goggles",
+  "helmet",
+  "no_gloves",
+  "no_goggle",
+  "no_helmet",
+  "vest"
+ ],
+ "models": {
+  "YOLO11n (nuestro)": {
+   "classes_model": [
+    "helmet",
+    "gloves",
+    "vest",
+    "boots",
+    "goggles",
+    "none",
+    "Person",
+    "no_helmet",
+    "no_goggle",
+    "no_gloves",
+    "no_boots"
+   ],
+   "per_class": {
+    "Person": {
+     "ap50": 0.8576,
+     "instances": 236,
+     "predictions": 1778,
+     "recall_max": 0.919
+    },
+    "boots": {
+     "ap50": 0.7445,
+     "instances": 211,
+     "predictions": 2108,
+     "recall_max": 0.867
+    },
+    "gloves": {
+     "ap50": 0.7649,
+     "instances": 163,
+     "predictions": 1323,
+     "recall_max": 0.834
+    },
+    "goggles": {
+     "ap50": 0.7399,
+     "instances": 52,
+     "predictions": 635,
+     "recall_max": 0.923
+    },
+    "helmet": {
+     "ap50": 0.933,
+     "instances": 192,
+     "predictions": 974,
+     "recall_max": 0.958
+    },
+    "no_boots": {
+     "ap50": 0.022,
+     "instances": 23,
+     "predictions": 233,
+     "recall_max": 0.217
+    },
+    "no_gloves": {
+     "ap50": 0.0932,
+     "instances": 58,
+     "predictions": 1567,
+     "recall_max": 0.552
+    },
+    "no_goggle": {
+     "ap50": 0.2074,
+     "instances": 33,
+     "predictions": 556,
+     "recall_max": 0.576
+    },
+    "no_helmet": {
+     "ap50": 0.1898,
+     "instances": 40,
+     "predictions": 831,
+     "recall_max": 0.7
+    },
+    "none": {
+     "ap50": 0.3605,
+     "instances": 65,
+     "predictions": 1357,
+     "recall_max": 0.785
+    },
+    "vest": {
+     "ap50": 0.8963,
+     "instances": 178,
+     "predictions": 994,
+     "recall_max": 0.944
+    }
+   },
+   "params_m": 2.61,
+   "size_mb": 5.5,
+   "ms_per_image_cpu": 141.1,
+   "map50_common": 0.5853
+  },
+  "YOLOv8m Hexmon (público)": {
+   "classes_model": [
+    "Fall-Detected",
+    "Gloves",
+    "Goggles",
+    "Hardhat",
+    "Ladder",
+    "Mask",
+    "NO-Gloves",
+    "NO-Goggles",
+    "NO-Hardhat",
+    "NO-Mask",
+    "NO-Safety Vest",
+    "Person",
+    "Safety Cone",
+    "Safety Vest"
+   ],
+   "per_class": {
+    "Person": {
+     "ap50": 0.1543,
+     "instances": 236,
+     "predictions": 36,
+     "recall_max": 0.042
+    },
+    "gloves": {
+     "ap50": 0.0,
+     "instances": 163,
+     "predictions": 0,
+     "recall_max": 0.0
+    },
+    "goggles": {
+     "ap50": 0.0,
+     "instances": 52,
+     "predictions": 0,
+     "recall_max": 0.0
+    },
+    "helmet": {
+     "ap50": 0.5749,
+     "instances": 192,
+     "predictions": 408,
+     "recall_max": 0.87
+    },
+    "no_gloves": {
+     "ap50": 0.0,
+     "instances": 58,
+     "predictions": 0,
+     "recall_max": 0.0
+    },
+    "no_goggle": {
+     "ap50": 0.0,
+     "instances": 33,
+     "predictions": 0,
+     "recall_max": 0.0
+    },
+    "no_helmet": {
+     "ap50": 0.1115,
+     "instances": 40,
+     "predictions": 101,
+     "recall_max": 0.3
+    },
+    "vest": {
+     "ap50": 0.6976,
+     "instances": 178,
+     "predictions": 183,
+     "recall_max": 0.657
+    }
+   },
+   "params_m": 25.86,
+   "size_mb": 52.1,
+   "ms_per_image_cpu": 1111.4,
+   "map50_common": 0.1923
+  }
+ }
+}
