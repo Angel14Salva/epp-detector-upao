@@ -1,0 +1,23 @@
+"""Configuración central de la API (se puede sobreescribir con variables de entorno)."""
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+MODEL_PATH = Path(os.getenv("MODEL_PATH", BASE_DIR / "weights" / "best.pt"))
+
+# Umbrales de inferencia: los mismos definidos en la sección 6 del informe
+CONF = float(os.getenv("CONF", "0.5"))
+IOU = float(os.getenv("IOU", "0.45"))
+IMGSZ = int(os.getenv("IMGSZ", "640"))
+
+# EPP mínimo exigido para declarar que una persona "cumple".
+# El resto (guantes, botas, lentes) se reporta, pero solo cuenta si se detecta su ausencia.
+REQUIRED_EPP = [s.strip() for s in os.getenv("REQUIRED_EPP", "helmet,vest").split(",") if s.strip()]
+
+# Video: analizar 1 de cada N fotogramas, hasta un máximo
+VIDEO_STRIDE = int(os.getenv("VIDEO_STRIDE", "5"))
+VIDEO_MAX_SAMPLES = int(os.getenv("VIDEO_MAX_SAMPLES", "120"))
+
+# Orígenes permitidos para CORS (separados por coma). "*" para desarrollo.
+CORS_ORIGINS = [s.strip() for s in os.getenv("CORS_ORIGINS", "*").split(",")]
