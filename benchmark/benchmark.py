@@ -67,6 +67,8 @@ def iou(a, b):
 
 def ap_from_pr(recall, precision):
     """AP con interpolación de 101 puntos (igual que COCO / Ultralytics)."""
+    if len(recall) == 0 or recall[-1] == 0:
+        return 0.0  # sin predicciones o sin aciertos: AP = 0
     mrec = np.concatenate(([0.0], recall, [1.0]))
     mpre = np.concatenate(([1.0], precision, [0.0]))
     mpre = np.flip(np.maximum.accumulate(np.flip(mpre)))
@@ -79,6 +81,10 @@ def evaluate(model_cfg, images):
     model = YOLO(get_weights(model_cfg))
     names = model.names
     cmap = model_cfg["map"]
+    unknown = [k for k in cmap if k not in names.values()]
+    if unknown:
+        print(f"  ⚠ estas clases del mapeo no existen en el modelo: {unknown}")
+    print(f"  clases del modelo: {list(names.values())}")
     classes = sorted(set(cmap.values()))
     preds = {c: [] for c in classes}   # (img, conf, box)
     gts = {c: {} for c in classes}     # img -> [boxes]
@@ -118,7 +124,8 @@ def evaluate(model_cfg, images):
         ctp, cfp = np.cumsum(tp), np.cumsum(fp)
         rec = ctp / n_gt[c]
         prec = ctp / np.maximum(ctp + cfp, 1e-9)
-        per_class[c] = {"ap50": round(ap_from_pr(rec, prec), 4), "instances": n_gt[c]}
+        per_class[c] = {"ap50": round(ap_from_pr(rec, prec), 4), "instances": n_gt[c],
+                        "predictions": len(dets), "recall_max": round(float(rec[-1]) if len(rec) else 0.0, 3)}
 
     size_mb = os.path.getsize(get_weights(model_cfg)) / 1e6
     return {
@@ -154,6 +161,7 @@ def main():
     print("-" * 72)
     for n, r in results.items():
         r["map50_common"] = round(float(np.mean([r["per_class"][c]["ap50"] for c in common])), 4) if common else None
+    print(f"{'(n.º de predicciones por clase en results.json)':<12}")
     print(f"{'mAP50 común':<12}" + "".join(f"{r['map50_common']:>28.3f}" for r in results.values()))
     print(f"{'Parámetros':<12}" + "".join(f"{str(r['params_m']) + ' M':>28}" for r in results.values()))
     print(f"{'Peso':<12}" + "".join(f"{str(r['size_mb']) + ' MB':>28}" for r in results.values()))
