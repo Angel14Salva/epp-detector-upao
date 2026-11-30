@@ -204,7 +204,7 @@ def explain(img: np.ndarray, method: str = "occlusion", cls: Optional[str] = Non
     if method not in detector.engine.methods:
         return {"error": f"El método '{method}' no está disponible con el motor {detector.engine.kind}. "
                          f"Disponibles: {', '.join(detector.engine.methods)}."}
-    analysis = detector.analyse(img, conf=0.25)
+    analysis = detector.analyse(img, conf=0.1)  # incluye la caja elegida en cualquier modo de umbral
     target = _pick_target(analysis, cls, xyxy)
     if target is None:
         return {"error": "No hay detecciones que explicar en esta imagen."}

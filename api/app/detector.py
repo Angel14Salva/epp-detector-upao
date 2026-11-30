@@ -1,4 +1,5 @@
 """Carga del modelo (PyTorch u ONNX, según BACKEND) y análisis de un fotograma."""
+import json
 import time
 from typing import Dict, Optional
 
@@ -6,7 +7,7 @@ import cv2
 import numpy as np
 
 from .compliance import evaluate
-from .config import BACKEND, CONF, IMGSZ, IOU, MODEL_PATH
+from .config import BACKEND, CONF, IMGSZ, IOU, MODEL_PATH, THRESHOLDS_PATH
 from .labels import ES, group_of
 
 if not MODEL_PATH.exists():
@@ -23,6 +24,9 @@ else:
 engine = Engine(MODEL_PATH, IMGSZ, IOU)
 NAMES: Dict[int, str] = engine.names
 
+# Umbral por clase (modo "auto"); si no existe el archivo, se usa CONF para todas
+CLASS_CONF: Dict[str, float] = json.load(open(THRESHOLDS_PATH)) if THRESHOLDS_PATH.exists() else {}
+
 
 def bytes_to_image(buf: bytes) -> np.ndarray:
     img = cv2.imdecode(np.frombuffer(buf, np.uint8), cv2.IMREAD_COLOR)
@@ -37,13 +41,17 @@ def predict(img: np.ndarray, conf: Optional[float] = None):
 
 
 def analyse(img: np.ndarray, conf: Optional[float] = None) -> Dict:
+    """conf=None -> umbral automático por clase; conf=x -> el mismo umbral x para todas."""
+    auto = conf is None and bool(CLASS_CONF)
     t0 = time.perf_counter()
-    xyxy, cls, cf = predict(img, conf)
+    xyxy, cls, cf = predict(img, min(CLASS_CONF.values()) if auto else conf)
     ms = (time.perf_counter() - t0) * 1000
 
     boxes = []
     for b, c, s in zip(xyxy, cls, cf):
         name = NAMES[int(c)]
+        if auto and s < CLASS_CONF.get(name, CONF):
+            continue
         boxes.append({
             "cls": name,
             "cls_es": ES.get(name, name),
@@ -57,6 +65,6 @@ def analyse(img: np.ndarray, conf: Optional[float] = None) -> Dict:
         "boxes": boxes,
         "image_size": {"w": int(img.shape[1]), "h": int(img.shape[0])},
         "inference_ms": round(ms, 1),
-        "conf_threshold": conf or CONF,
+        "conf_threshold": "auto" if auto else (conf or CONF),
     })
     return out

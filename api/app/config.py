@@ -11,7 +11,7 @@ BACKEND = os.getenv("BACKEND", "torch").lower()
 _DEFAULT_MODEL = "best.onnx" if BACKEND == "onnx" else "best.pt"
 MODEL_PATH = Path(os.getenv("MODEL_PATH", BASE_DIR / "weights" / _DEFAULT_MODEL))
 
-# Umbrales de inferencia: los mismos definidos en la sección 6 del informe
+# Umbral global (sección 6 del informe). Solo se usa si no hay umbrales por clase.
 CONF = float(os.getenv("CONF", "0.5"))
 IOU = float(os.getenv("IOU", "0.45"))
 IMGSZ = int(os.getenv("IMGSZ", "640"))
@@ -26,3 +26,7 @@ VIDEO_MAX_SAMPLES = int(os.getenv("VIDEO_MAX_SAMPLES", "120"))
 
 # Orígenes permitidos para CORS (separados por coma). "*" para desarrollo.
 CORS_ORIGINS = [s.strip() for s in os.getenv("CORS_ORIGINS", "*").split(",")]
+
+# Umbrales por clase calibrados en VALIDACIÓN (máximo F1); ver benchmark/tune_thresholds.py.
+# Si el archivo existe, son el modo por defecto ("auto"); un conf explícito en la petición los reemplaza.
+THRESHOLDS_PATH = MODEL_PATH.with_suffix(".thresholds.json")

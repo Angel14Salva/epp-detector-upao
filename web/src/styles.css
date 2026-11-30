@@ -120,3 +120,5 @@ button:disabled { opacity: .5; cursor: wait; }
 .xai-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 8px; }
 .xai-stats span { background: var(--bg); border-radius: 5px; padding: 10px; font-size: 13px; color: var(--soft); }
 .xai-stats b { display: block; font-family: var(--display); font-size: 26px; color: var(--text); }
+.conf label { display: flex; align-items: center; gap: 8px; }
+.conf .check input { accent-color: var(--yellow); width: 16px; height: 16px; }

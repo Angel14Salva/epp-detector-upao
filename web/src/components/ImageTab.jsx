@@ -9,15 +9,16 @@ export default function ImageTab({ methods }) {
   const [file, setFile] = useState(null);
   const [src, setSrc] = useState(null);
   const [conf, setConf] = useState(0.5);
+  const [auto, setAuto] = useState(true); // umbral óptimo por clase (calibrado en validación)
   const [result, setResult] = useState(null);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const analyse = async (f = file, c = conf) => {
+  const analyse = async (f = file, c = conf, a = auto) => {
     if (!f) return;
     setLoading(true); setError(null); setSelected(null);
-    try { setResult(await api.detectImage(f, c)); }
+    try { setResult(await api.detectImage(f, a ? undefined : c)); }
     catch (e) { setError(e.message); setResult(null); }
     finally { setLoading(false); }
   };
@@ -43,11 +44,19 @@ export default function ImageTab({ methods }) {
             <Detections src={src} w={result?.image_size.w} h={result?.image_size.h} boxes={visible} selected={selected} onSelect={setSelected} />
             <div className="toolbar">
               <Legend />
-              <label className="conf">
-                Umbral de confianza <b>{conf.toFixed(2)}</b>
-                <input type="range" min="0.1" max="0.9" step="0.05" value={conf}
-                  onChange={(e) => setConf(+e.target.value)} onMouseUp={() => analyse()} onTouchEnd={() => analyse()} onKeyUp={() => analyse()} />
-              </label>
+              <div className="conf">
+                <label className="check">
+                  <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); analyse(file, conf, e.target.checked); }} />
+                  Umbral automático por clase
+                </label>
+                {!auto && (
+                  <label>
+                    Umbral <b>{conf.toFixed(2)}</b>
+                    <input type="range" min="0.1" max="0.9" step="0.05" value={conf}
+                      onChange={(e) => setConf(+e.target.value)} onMouseUp={() => analyse()} onTouchEnd={() => analyse()} onKeyUp={() => analyse()} />
+                  </label>
+                )}
+              </div>
               <Dropzone compact accept="image/*" onFile={onFile} title="Otra imagen" />
             </div>
             {result && <p className="muted small">Toca una caja para ver por qué el modelo la detectó. Inferencia: {result.inference_ms} ms.</p>}

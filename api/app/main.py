@@ -34,6 +34,7 @@ def health():
         "model": MODEL_PATH.name,
         "backend": detector.engine.kind,
         "explain_methods": detector.engine.methods,
+        "class_thresholds": detector.CLASS_CONF,
         "classes": list(detector.NAMES.values()),
         "uptime_s": round(time.time() - STARTED),
     }
