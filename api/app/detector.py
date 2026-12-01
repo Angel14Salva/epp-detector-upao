@@ -65,12 +65,15 @@ def predict_multiscale(img: np.ndarray, conf: Optional[float] = None):
     h, w = img.shape[:2]
     outs = [engine.predict(img, conf or CONF)]
     for f in ZOOM_OUT:
-        canvas = np.full((h * f, w * f, 3), 114, np.uint8)
-        top, left = (h * f - h) // 2, (w * f - w) // 2
-        canvas[top:top + h, left:left + w] = img
+        # "alejar" = achicar la foto f veces y centrarla en un lienzo gris del MISMO tamaño
+        # (equivale a un lienzo f veces más grande, sin el costo de memoria ni de tiempo)
+        sw, sh = max(1, round(w / f)), max(1, round(h / f))
+        canvas = np.full((h, w, 3), 114, np.uint8)
+        top, left = (h - sh) // 2, (w - sw) // 2
+        canvas[top:top + sh, left:left + sw] = cv2.resize(img, (sw, sh), interpolation=cv2.INTER_AREA)
         xyxy, cls, cf = engine.predict(canvas, conf or CONF)
         if len(cf):
-            xyxy = xyxy - np.array([left, top, left, top], dtype=xyxy.dtype)
+            xyxy = (xyxy - np.array([left, top, left, top], dtype=xyxy.dtype)) * np.array([w / sw, h / sh, w / sw, h / sh], dtype=xyxy.dtype)
             xyxy[:, [0, 2]] = xyxy[:, [0, 2]].clip(0, w)
             xyxy[:, [1, 3]] = xyxy[:, [1, 3]].clip(0, h)
         outs.append((xyxy, cls, cf))
