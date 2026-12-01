@@ -1,13 +1,13 @@
 {
- "helmet": 0.4,
- "gloves": 0.25,
- "vest": 0.15,
- "boots": 0.15,
- "goggles": 0.25,
- "none": 0.3,
- "Person": 0.25,
- "no_helmet": 0.15,
- "no_goggle": 0.1,
- "no_gloves": 0.1,
- "no_boots": 0.1
+ "helmet": 0.3,
+ "gloves": 0.35,
+ "vest": 0.4,
+ "boots": 0.45,
+ "goggles": 0.4,
+ "Person": 0.35,
+ "no_helmet": 0.45,
+ "no_goggle": 0.45,
+ "no_gloves": 0.2,
+ "no_boots": 0.65,
+ "no_vest": 0.25
 }

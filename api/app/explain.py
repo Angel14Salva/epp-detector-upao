@@ -21,7 +21,6 @@ import cv2
 import numpy as np
 
 from . import detector
-from .config import IMGSZ
 from .imgutils import letterbox, to_input
 
 NECK_LAYERS = [16, 19, 22]  # entradas del cabezal Detect: strides 8, 16, 32
@@ -72,7 +71,7 @@ def gradcam(img: np.ndarray, target: Dict) -> np.ndarray:
 
     eng = detector.engine
     net = eng.net
-    lb, r, left, top, nw, nh = letterbox(img, IMGSZ)
+    lb, r, left, top, nw, nh = letterbox(img, detector.engine.imgsz)
     x = torch.from_numpy(to_input(lb))
     cls_id = {v: k for k, v in detector.NAMES.items()}[target["cls"]]
     tb = [target["xyxy"][0] * r + left, target["xyxy"][1] * r + top,

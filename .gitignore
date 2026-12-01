@@ -6,8 +6,7 @@ runs/
 node_modules/
 dist/
 *.pt
-!api/weights/best.pt
-!api/weights/best_v2.pt
+*.onnx
+!api/weights/**
 .env
 !web/dist/
-!api/weights/best.onnx

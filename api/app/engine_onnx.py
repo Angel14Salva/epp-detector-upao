@@ -21,7 +21,7 @@ class Engine:
         opts.intra_op_num_threads = 2
         self.sess = ort.InferenceSession(str(path), sess_options=opts, providers=["CPUExecutionProvider"])
         self.names: Dict[int, str] = {int(k): v for k, v in json.load(open(path.with_suffix(".names.json"))).items()}
-        self.imgsz, self.iou = imgsz, iou
+        self.imgsz, self.iou = imgsz or 640, iou
         self.lock = threading.Lock()
 
     def forward(self, img: np.ndarray):

@@ -4,7 +4,7 @@ import { api } from "../api";
 const METHODS = {
   occlusion: {
     name: "Oclusión",
-    help: "Tapa la imagen por partes y mide cuánto baja la confianza de ESTA caja. Tarda unos segundos.",
+    help: "Tapa la imagen por partes y mide cuánto baja la confianza de ESTA caja. Es la más confiable, pero la más lenta: en el servidor gratuito puede tardar 1-2 minutos.",
     perBox: true,
   },
   gradcam: {

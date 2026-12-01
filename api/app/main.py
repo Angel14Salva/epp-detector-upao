@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import detector
-from .config import BACKEND, BASE_DIR, CORS_ORIGINS, MODEL_PATH, VIDEO_MAX_SAMPLES, VIDEO_STRIDE
+from .config import BACKEND, BASE_DIR, CORS_ORIGINS, MODEL_PATH, OCCLUSION_GRID, VIDEO_MAX_SAMPLES, VIDEO_STRIDE
 from .labels import ES
 from . import explain as xai
 
@@ -33,6 +33,7 @@ def health():
         "status": "ok",
         "model": MODEL_PATH.name,
         "backend": detector.engine.kind,
+        "imgsz": detector.engine.imgsz,
         "explain_methods": detector.engine.methods,
         "class_thresholds": detector.CLASS_CONF,
         "classes": list(detector.NAMES.values()),
@@ -111,7 +112,7 @@ async def explain_detection(
     cls: Optional[str] = Query(None, description="Clase de la detección a explicar"),
     x1: Optional[float] = None, y1: Optional[float] = None,
     x2: Optional[float] = None, y2: Optional[float] = None,
-    grid: int = Query(8, ge=4, le=16),
+    grid: Optional[int] = Query(None, ge=4, le=16),
 ):
     """Explica UNA detección. Sin caja, explica la ausencia de EPP más segura
     (o la detección más segura si no hay ausencias)."""
@@ -120,7 +121,7 @@ async def explain_detection(
     except ValueError as e:
         raise HTTPException(400, str(e))
     box = [x1, y1, x2, y2] if None not in (x1, y1, x2, y2) else None
-    out = await run_in_threadpool(xai.explain, img, method, cls, box, grid)
+    out = await run_in_threadpool(xai.explain, img, method, cls, box, grid or OCCLUSION_GRID)
     if "error" in out:
         raise HTTPException(422, out["error"])
     return out

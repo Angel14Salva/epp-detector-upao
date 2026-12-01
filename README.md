@@ -5,8 +5,17 @@ Detección de equipos de protección personal (EPP) en obra con YOLO11n.
 ## Estructura
 - `api/` — API FastAPI: detección en imagen, video y webcam (WebSocket), cumplimiento por persona y explicabilidad (Grad-CAM y oclusión).
 - `notebooks/` — EDA, línea base SVM y entrenamiento del YOLO11n.
-- `api/weights/best.pt` — modelo principal (dataset Construction-PPE original, 11 clases).
-- `api/weights/best_v2.pt` — modelo reentrenado con la versión 2 del dataset (12 clases).
+- `training/` — unión de los datasets v1+v2, notebook de Kaggle (experimentos E1-E4) y evaluación completa.
+- `api/weights/` — modelo principal **YOLO11s 960 px (E3)** y el modelo base del informe (ver `api/weights/README.md`).
+
+## Resultados del modelo principal (E3, YOLO11s 960 px, datos v1+v2)
+| Conjunto | mAP50 | Cumplimiento por imagen | F1 por persona (incumple) |
+|---|---|---|---|
+| Validación (v1+v2) | 0.771 | 93.6% | 0.826 |
+| Test v1 (141 imgs, mismo test del modelo base: 0.528) | 0.522 | 94.3% | 0.726 |
+| Test v2 (150 imgs de obra, nunca vistas) | **0.830** | 88.7% | 0.788 |
+
+Métricas calculadas con `training/evaluate_model.py` (motor ONNX, umbral por clase calibrado en validación).
 
 ## Correr la API
 ```bash

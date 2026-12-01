@@ -10,5 +10,7 @@ services:
     envVars:
       - key: BACKEND
         value: onnx
+      - key: OCCLUSION_GRID
+        value: "6"
       - key: PYTHON_VERSION
         value: 3.12.7

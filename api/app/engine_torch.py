@@ -18,7 +18,8 @@ class Engine:
     def __init__(self, path, imgsz: int, iou: float):
         self.model = YOLO(str(path))
         self.names: Dict[int, str] = self.model.names
-        self.imgsz, self.iou = imgsz, iou
+        self.imgsz = imgsz or int(self.model.ckpt.get("train_args", {}).get("imgsz", 640))
+        self.iou = iou
         self.lock = threading.Lock()  # el predictor de Ultralytics no es thread-safe
 
     @property

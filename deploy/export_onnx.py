@@ -7,6 +7,7 @@ Uso (desde la raíz del repo):
     python deploy/export_onnx.py
 Genera api/weights/best.onnx y api/weights/best.names.json
 """
+import argparse
 import json
 from pathlib import Path
 
@@ -14,10 +15,7 @@ import torch
 from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parent.parent
-PT = ROOT / "api" / "weights" / "best.pt"
-OUT = ROOT / "api" / "weights" / "best.onnx"
 NECK = [16, 19, 22]
-IMGSZ = 640
 
 
 class WithFeatures(torch.nn.Module):
@@ -39,7 +37,14 @@ class WithFeatures(torch.nn.Module):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pt", default=str(ROOT / "api" / "weights" / "best.pt"))
+    ap.add_argument("--out", default=str(ROOT / "api" / "weights" / "best.onnx"))
+    ap.add_argument("--imgsz", type=int, default=None, help="por defecto, el imgsz con el que se entrenó")
+    a = ap.parse_args()
+    PT, OUT = Path(a.pt), Path(a.out)
     yolo = YOLO(str(PT))
+    IMGSZ = a.imgsz or int(yolo.ckpt.get("train_args", {}).get("imgsz", 640))
     det = yolo.model.float().eval()
     for p in det.parameters():
         p.requires_grad_(False)
@@ -61,7 +66,8 @@ def main():
                       "p3": {2: "h3", 3: "w3"}, "p4": {2: "h4", 3: "w4"}, "p5": {2: "h5", 3: "w5"}},
     )
     json.dump({int(k): v for k, v in yolo.names.items()}, open(OUT.with_suffix(".names.json"), "w"), indent=1)
-    print(f"ONNX: {OUT} ({OUT.stat().st_size / 1e6:.1f} MB)")
+    json.dump({"imgsz": IMGSZ, "source": PT.name}, open(OUT.with_suffix(".meta.json"), "w"), indent=1)
+    print(f"ONNX: {OUT} ({OUT.stat().st_size / 1e6:.1f} MB) · imgsz {IMGSZ}")
 
 
 if __name__ == "__main__":

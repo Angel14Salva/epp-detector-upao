@@ -4,10 +4,10 @@
  "2": "vest",
  "3": "boots",
  "4": "goggles",
- "5": "none",
- "6": "Person",
- "7": "no_helmet",
- "8": "no_goggle",
- "9": "no_gloves",
- "10": "no_boots"
+ "5": "Person",
+ "6": "no_helmet",
+ "7": "no_goggle",
+ "8": "no_gloves",
+ "9": "no_boots",
+ "10": "no_vest"
 }
