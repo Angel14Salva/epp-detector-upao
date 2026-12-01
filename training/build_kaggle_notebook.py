@@ -23,9 +23,11 @@ Experimentos (se cambia una cosa a la vez):
 
 **Cómo correrlo en Kaggle:** Accelerator **GPU T4** e Internet **On** (no hace falta agregar inputs: los datos se descargan solos).
 Luego **Save Version → Save & Run All (Commit)**: corre en segundo plano (máx. 12 h) y los resultados quedan en la pestaña **Output** de la versión.
-- Versión 1: `RUN = "A"` (E1, E2, E3, ~5 h)
-- Versión 2: `RUN = "B"` (E4, ~6 h)"""))
-C.append(nbf.v4.new_code_cell('''RUN = "A"   # "A" = E1, E2, E3  |  "B" = E4  |  "ALL" = todos (puede pasar de 12 h)
+- `RUN = "A"`: E1, E2, E3 (~5 h) · `RUN = "B"`: E4 (~6 h) · `RUN = "C"`: E3 + E4 (~8-9 h)
+
+⚠️ Usar **Save Version → Save & Run All (Commit)**. Si se ejecuta con "Run All" en una sesión interactiva,
+al apagarse la sesión se borra `/kaggle/working` y se pierden los pesos."""))
+C.append(nbf.v4.new_code_cell('''RUN = "C"   # "A" = E1, E2, E3  |  "B" = E4  |  "C" = E3 + E4  |  "ALL" = todos (puede pasar de 12 h)
 
 EXPERIMENTS = {
     "E1_yolo11n_640": dict(model="yolo11n.pt", imgsz=640, batch=32),
@@ -33,7 +35,8 @@ EXPERIMENTS = {
     "E3_yolo11s_960": dict(model="yolo11s.pt", imgsz=960, batch=16),
     "E4_yolo11m_960": dict(model="yolo11m.pt", imgsz=960, batch=8),
 }
-GROUPS = {"A": ["E1_yolo11n_640", "E2_yolo11s_640", "E3_yolo11s_960"], "B": ["E4_yolo11m_960"]}
+GROUPS = {"A": ["E1_yolo11n_640", "E2_yolo11s_640", "E3_yolo11s_960"], "B": ["E4_yolo11m_960"],
+          "C": ["E3_yolo11s_960", "E4_yolo11m_960"]}
 SELECTED = list(EXPERIMENTS) if RUN == "ALL" else GROUPS[RUN]
 
 # Hiperparámetros comunes (iguales para todos los experimentos)
