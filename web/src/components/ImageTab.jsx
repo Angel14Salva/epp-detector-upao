@@ -10,15 +10,16 @@ export default function ImageTab({ methods }) {
   const [src, setSrc] = useState(null);
   const [conf, setConf] = useState(0.5);
   const [auto, setAuto] = useState(true); // umbral óptimo por clase (calibrado en validación)
+  const [closeUp, setCloseUp] = useState(false); // modo multiescala para fotos de cerca
   const [result, setResult] = useState(null);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const analyse = async (f = file, c = conf, a = auto) => {
+  const analyse = async (f = file, c = conf, a = auto, cu = closeUp) => {
     if (!f) return;
     setLoading(true); setError(null); setSelected(null);
-    try { setResult(await api.detectImage(f, a ? undefined : c)); }
+    try { setResult(await api.detectImage(f, a ? undefined : c, cu)); }
     catch (e) { setError(e.message); setResult(null); }
     finally { setLoading(false); }
   };
@@ -45,6 +46,10 @@ export default function ImageTab({ methods }) {
             <div className="toolbar">
               <Legend />
               <div className="conf">
+                <label className="check" title="Para primeros planos: analiza también la foto alejada. Es unas 3 veces más lento.">
+                  <input type="checkbox" checked={closeUp} onChange={(e) => { setCloseUp(e.target.checked); analyse(file, conf, auto, e.target.checked); }} />
+                  Foto de cerca
+                </label>
                 <label className="check">
                   <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); analyse(file, conf, e.target.checked); }} />
                   Umbral automático por clase
@@ -59,7 +64,7 @@ export default function ImageTab({ methods }) {
               </div>
               <Dropzone compact accept="image/*" onFile={onFile} title="Otra imagen" />
             </div>
-            {result && <p className="muted small">Toca una caja para ver por qué el modelo la detectó. Inferencia: {result.inference_ms} ms.</p>}
+            {result && <p className="muted small">Toca una caja para ver por qué el modelo la detectó. Inferencia: {result.inference_ms} ms{result.multiscale ? " (modo foto de cerca: 3 escalas)" : ""}. Si es un primer plano y faltan objetos, activa «Foto de cerca».</p>}
           </>
         )}
         {loading && <div className="loading">Analizando…</div>}

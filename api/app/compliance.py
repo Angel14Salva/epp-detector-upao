@@ -35,6 +35,38 @@ def _inside_ratio(box, person):
     return inter / a if a > 0 else 0.0
 
 
+def _iou(a, b):
+    inter = max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    u = _area(a) + _area(b) - inter
+    return inter / u if u > 0 else 0.0
+
+
+def resolve_conflicts(boxes: List[Dict]) -> List[Dict]:
+    """Reglas de coherencia antes de evaluar:
+    1. Una zona no puede tener a la vez un EPP y su ausencia (p. ej. chaleco y sin chaleco):
+       si se superponen, se descarta la AUSENCIA (criterio conservador: ante la duda,
+       no se acusa a nadie de incumplir; es la misma regla que se aplica por persona).
+    2. Dos cajas de persona casi superpuestas son la misma persona: se queda la más segura."""
+    drop = set()
+    for i, m in enumerate(boxes):
+        item = MISSING_TO_ITEM.get(m["cls"])
+        if not item:
+            continue
+        for j, w in enumerate(boxes):
+            if w["cls"] == item and (_iou(m["xyxy"], w["xyxy"]) > 0.3 or _inside_ratio(m["xyxy"], w["xyxy"]) > 0.6
+                                     or _inside_ratio(w["xyxy"], m["xyxy"]) > 0.6):
+                drop.add(i)
+    persons = sorted((i for i, b in enumerate(boxes) if b["cls"] == "Person"), key=lambda i: -boxes[i]["conf"])
+    for a_i, a in enumerate(persons):
+        if a in drop:
+            continue
+        for b in persons[a_i + 1:]:
+            pa, pb = boxes[a]["xyxy"], boxes[b]["xyxy"]
+            if _iou(pa, pb) > 0.7:
+                drop.add(b)
+    return [b for k, b in enumerate(boxes) if k not in drop]
+
+
 def assign_to_persons(boxes: List[Dict], min_inside: float = 0.5) -> List[Dict]:
     """Agrega `person_id` a cada caja que no es persona (o None si no cae en ninguna)."""
     persons = [b for b in boxes if b["cls"] == "Person"]
@@ -54,7 +86,7 @@ def assign_to_persons(boxes: List[Dict], min_inside: float = 0.5) -> List[Dict]:
 
 
 def evaluate(boxes: List[Dict]) -> Dict:
-    boxes = assign_to_persons(boxes)
+    boxes = assign_to_persons(resolve_conflicts(boxes))
     persons = []
     for p in (b for b in boxes if b["cls"] == "Person"):
         mine = [b for b in boxes if b.get("person_id") == p["person_id"] and b["cls"] != "Person"]
@@ -82,6 +114,12 @@ def evaluate(boxes: List[Dict]) -> Dict:
             "not_seen_es": [ES[n] for n in not_seen],
         })
 
+    # Las ausencias descartadas (la persona SÍ lleva ese EPP) no se muestran: no cuentan en el veredicto
+    worn_by = {p["id"]: set(p["worn"]) for p in persons}
+    boxes = [b for b in boxes
+             if not (b["cls"] in MISSING_TO_ITEM and b.get("person_id") is not None
+                     and MISSING_TO_ITEM[b["cls"]] in worn_by.get(b["person_id"], set()))]
+
     statuses = [p["status"] for p in persons]
     if not persons:
         verdict = "sin_personas"
@@ -107,4 +145,5 @@ def evaluate(boxes: List[Dict]) -> Dict:
         "missing": missing_all,
         "missing_es": [ES[m] for m in missing_all],
         "required": REQUIRED_EPP,
+        "boxes_kept": boxes,
     }

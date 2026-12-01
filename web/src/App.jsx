@@ -28,7 +28,7 @@ export default function App() {
           <span className="logo" aria-hidden="true" />
           <div>
             <h1>EPP Detector</h1>
-            <span className="mono small muted">YOLO11n · Construction-PPE · Grupo 1 UPAO</span>
+            <span className="mono small muted">YOLO11s · Construction-PPE v1+v2 · Grupo 1 UPAO</span>
           </div>
         </div>
         <nav className="tabs" role="tablist">

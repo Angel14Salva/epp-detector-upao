@@ -42,12 +42,16 @@ def health():
 
 
 @app.post("/detect/image")
-async def detect_image(file: UploadFile = File(...), conf: Optional[float] = Query(None, ge=0.05, le=0.95)):
+async def detect_image(
+    file: UploadFile = File(...),
+    conf: Optional[float] = Query(None, ge=0.05, le=0.95, description="Vacío = umbral automático por clase"),
+    multiscale: bool = Query(False, description="Modo 'foto de cerca': analiza también la imagen alejada (3x más lento)"),
+):
     try:
         img = detector.bytes_to_image(await file.read())
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return await run_in_threadpool(detector.analyse, img, conf)
+    return await run_in_threadpool(detector.analyse, img, conf, multiscale)
 
 
 @app.post("/detect/video")

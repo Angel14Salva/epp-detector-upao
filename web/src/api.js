@@ -14,7 +14,7 @@ async function post(path, file, params = {}) {
 
 export const api = {
   health: () => fetch("/health").then((r) => r.json()),
-  detectImage: (file, conf) => post("/detect/image", file, { conf }),
+  detectImage: (file, conf, multiscale) => post("/detect/image", file, { conf, multiscale: multiscale || undefined }),
   detectVideo: (file, conf) => post("/detect/video", file, { conf }),
   explain: (file, box, method) =>
     post("/explain", file, {
