@@ -27,7 +27,7 @@ Luego **Save Version → Save & Run All (Commit)**: corre en segundo plano (máx
 
 ⚠️ Usar **Save Version → Save & Run All (Commit)**. Si se ejecuta con "Run All" en una sesión interactiva,
 al apagarse la sesión se borra `/kaggle/working` y se pierden los pesos."""))
-C.append(nbf.v4.new_code_cell('''RUN = "C"   # "A" = E1, E2, E3  |  "B" = E4  |  "C" = E3 + E4  |  "ALL" = todos (puede pasar de 12 h)
+C.append(nbf.v4.new_code_cell('''RUN = "E3"  # "E3" = solo el ganador (~3 h) | "A" = E1-E3 | "B" = E4 | "C" = E3 + E4 | "ALL" = todos
 
 EXPERIMENTS = {
     "E1_yolo11n_640": dict(model="yolo11n.pt", imgsz=640, batch=32),
@@ -36,7 +36,7 @@ EXPERIMENTS = {
     "E4_yolo11m_960": dict(model="yolo11m.pt", imgsz=960, batch=8),
 }
 GROUPS = {"A": ["E1_yolo11n_640", "E2_yolo11s_640", "E3_yolo11s_960"], "B": ["E4_yolo11m_960"],
-          "C": ["E3_yolo11s_960", "E4_yolo11m_960"]}
+          "C": ["E3_yolo11s_960", "E4_yolo11m_960"], "E3": ["E3_yolo11s_960"]}
 SELECTED = list(EXPERIMENTS) if RUN == "ALL" else GROUPS[RUN]
 
 # Hiperparámetros comunes (iguales para todos los experimentos)
